@@ -1,0 +1,1395 @@
+
+
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fuuga c-mollissa &mdash; Generaattori</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap');
+:root{
+  --bg:#0c0a07;--surface:#141109;--panel:#1a160f;
+  --gold:#c9a84c;--gold2:#e8c87a;
+  --text:#cec3a0;--muted:#6e6248;--accent2:#3a6b8a;
+  --border:#232010;--hl:#c9a84c28;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'EB Garamond',Georgia,serif;
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:calc(9px + env(safe-area-inset-top, 0px)) 18px 9px;
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,#181208,transparent);
+  flex-shrink:0;
+  gap:10px;
+  flex-wrap:wrap;
+}
+header h1{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold)}
+.sub{font-size:.68rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.transport{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.btn{background:none;border:1px solid var(--border);color:var(--text);font-family:'EB Garamond',serif;font-size:.8rem;padding:5px 12px;cursor:pointer;border-radius:2px;letter-spacing:.07em;transition:all .15s}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn-play{background:var(--gold);color:#000;border-color:var(--gold);font-weight:700}
+.btn-play:hover{background:var(--gold2)}
+#time-disp{font-family:'Playfair Display',serif;font-size:.95rem;color:var(--gold);min-width:52px;text-align:center}
+#seek{width:110px;height:3px;-webkit-appearance:none;appearance:none;background:var(--border);border-radius:2px;cursor:pointer;outline:none}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;background:var(--gold);border-radius:50%}
+.main{display:grid;grid-template-columns:1fr 230px;grid-template-rows:170px 168px 1fr;flex:1;min-height:0}
+.roll-wrap{grid-column:1;grid-row:1;position:relative;overflow:hidden;border-bottom:1px solid var(--border);background:#090806}
+#roll{position:absolute;inset:0;width:100%;height:100%}
+.piano-wrap{grid-column:1;grid-row:2;background:linear-gradient(180deg,#0f0d09,#14110c);border-bottom:1px solid var(--border);overflow:hidden;display:flex;flex-direction:column}
+.piano-lid{height:15px;background:linear-gradient(180deg,#201a0e,#16120a);border-bottom:2px solid #2a2214;display:flex;align-items:center;padding:0 14px;flex-shrink:0}
+.piano-lid span{font-size:.58rem;color:var(--muted);letter-spacing:.2em;text-transform:uppercase}
+.piano-scroll{flex:1;overflow-x:auto;overflow-y:hidden;padding:3px 6px 0;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.piano-keys{position:relative;display:flex;height:100%;width:max-content;align-items:flex-start}
+.wkey{width:20px;height:125px;background:linear-gradient(180deg,#f5f1e6,#ece6d4 65%,#d4cbb2);border:1px solid #a0967a;border-top:none;border-radius:0 0 3px 3px;cursor:pointer;transition:background .12s,box-shadow .12s;box-shadow:2px 3px 5px rgba(0,0,0,.5),inset 0 -2px 3px rgba(255,255,255,.25);flex-shrink:0;z-index:1}
+.wkey.lit{background:linear-gradient(180deg,#ffe9a0 0%,#f0c840 40%,#d4a020 75%,#b88010 100%);box-shadow:0 0 12px 3px rgba(201,168,76,.55),0 0 28px 6px rgba(201,168,76,.22),2px 3px 5px rgba(0,0,0,.35),inset 0 0 8px rgba(255,220,80,.4);animation:wkey-pulse .6s ease-in-out infinite alternate}
+@keyframes wkey-pulse{from{box-shadow:0 0 10px 2px rgba(201,168,76,.45),0 0 22px 4px rgba(201,168,76,.18),2px 3px 5px rgba(0,0,0,.35),inset 0 0 6px rgba(255,220,80,.3)}to{box-shadow:0 0 16px 5px rgba(201,168,76,.65),0 0 36px 9px rgba(201,168,76,.28),2px 3px 5px rgba(0,0,0,.35),inset 0 0 12px rgba(255,220,80,.55)}}
+.bkey{width:12px;height:78px;background:linear-gradient(180deg,#261e0e,#160e06 65%,#0b0806);border-radius:0 0 3px 3px;position:absolute;top:0;z-index:2;cursor:pointer;box-shadow:2px 4px 7px rgba(0,0,0,.85);transition:background .12s,box-shadow .12s}
+.bkey.lit{background:linear-gradient(180deg,#e89820 0%,#a06010 50%,#6a3a08 100%);box-shadow:0 0 10px 3px rgba(201,140,40,.6),0 0 22px 6px rgba(201,140,40,.25),2px 4px 7px rgba(0,0,0,.7),inset 0 0 6px rgba(255,180,40,.35);animation:bkey-pulse .6s ease-in-out infinite alternate}
+@keyframes bkey-pulse{from{box-shadow:0 0 8px 2px rgba(201,140,40,.5),0 0 18px 4px rgba(201,140,40,.2),2px 4px 7px rgba(0,0,0,.7),inset 0 0 4px rgba(255,180,40,.25)}to{box-shadow:0 0 14px 5px rgba(201,140,40,.7),0 0 28px 8px rgba(201,140,40,.32),2px 4px 7px rgba(0,0,0,.7),inset 0 0 9px rgba(255,180,40,.5)}}
+.bottom{grid-column:1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;min-height:0;overflow:hidden}
+.chord-sec{background:var(--panel);border-right:1px solid var(--border);padding:10px 14px;overflow-y:auto}
+.theory-sec{background:var(--panel);padding:10px 14px;overflow-y:auto}
+.sec-title{font-family:'Playfair Display',serif;font-size:.64rem;color:var(--muted);letter-spacing:.22em;text-transform:uppercase;margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border)}
+.struct-bar{height:6px;background:var(--border);border-radius:3px;position:relative;margin:5px 0 3px;overflow:hidden}
+.seg{position:absolute;top:0;height:100%}
+.seg-e{background:linear-gradient(90deg,#c9a84c,#e8c87a);left:0;width:37.5%;border-radius:3px 0 0 3px}
+.seg-d{background:linear-gradient(90deg,#8b3a3a,#c04848);left:37.5%;width:25%}
+.seg-r{background:linear-gradient(90deg,#3a6b8a,#6a9bba);left:62.5%;width:37.5%;border-radius:0 3px 3px 0}
+#prog-cur{position:absolute;top:-2px;width:2px;height:10px;background:#fff;border-radius:1px;left:0;z-index:3}
+.struct-labels{display:flex;font-size:.6rem;color:var(--muted)}
+.struct-labels span{flex:1}
+.chord-row{display:flex;align-items:baseline;gap:10px;padding:4px 7px;border-radius:2px;border-left:2px solid transparent;margin-bottom:1px}
+.chord-row.cur{background:var(--hl);border-left-color:var(--gold)}
+.c-roman{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--gold);min-width:44px}
+.c-name{font-size:.82rem;color:var(--text)}
+.c-func{font-size:.7rem;color:var(--muted);font-style:italic}
+.c-time{font-size:.62rem;color:var(--muted)}
+#theory{font-size:.84rem;line-height:1.75;color:var(--text)}
+#theory .lbl{color:var(--gold);font-family:'Playfair Display',serif;font-weight:700}
+#theory .inf{color:var(--accent2)}
+.right{grid-column:2;grid-row:1/4;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;padding:12px 13px;gap:16px;overflow-y:auto}
+.p-title{font-family:'Playfair Display',serif;font-size:.64rem;color:var(--muted);letter-spacing:.22em;text-transform:uppercase;margin-bottom:9px}
+.knobs-row{display:flex;gap:14px;justify-content:center}
+.knob-wrap{display:flex;flex-direction:column;align-items:center;gap:5px}
+.knob-lbl{font-size:.62rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.knob-val{font-family:'Playfair Display',serif;font-size:.74rem;color:var(--gold)}
+.knob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 33% 27%,#262010,#0e0c08);border:1.5px solid #2e2616;position:relative;cursor:pointer;user-select:none;box-shadow:0 3px 9px rgba(0,0,0,.65)}
+.kdot{position:absolute;width:3px;height:3px;background:var(--gold);border-radius:50%;top:5px;left:50%;transform-origin:1.5px 17.5px;box-shadow:0 0 4px var(--gold);transform:translateX(-50%) rotate(-135deg)}
+.midi-btns{display:flex;flex-direction:column;gap:6px}
+.btn-m{background:none;border:1px solid var(--border);color:var(--muted);font-family:'EB Garamond',serif;font-size:.77rem;padding:6px 9px;cursor:pointer;border-radius:2px;transition:all .15s;text-align:left}
+.btn-m:hover{border-color:var(--gold);color:var(--gold)}
+#midi-inp{display:none}
+#active-notes{font-size:.75rem;color:var(--text);line-height:1.65;min-height:34px;word-break:break-all}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Fuuga c-mollissa &mdash; BWV Anhang</h1>
+    <div class="sub">Klassinen pianosoitin &middot; Web Audio API &middot; 88 kosketa</div>
+  </div>
+  <div class="transport">
+    <button class="btn btn-play" id="btn-play" onclick="togglePlay()">&#9654; Soita</button>
+    <button class="btn" onclick="stopAll()">&#9632; Stop</button>
+    <button class="btn" onclick="generateNewPiece()" style="border-color:var(--gold);color:var(--gold)">&#127922; Generoi uusi</button>
+    <span id="time-disp">0:00</span>
+    <input type="range" id="seek" min="0" max="120" step="0.1" value="0" oninput="seekTo(this.value)">
+  </div>
+</header>
+<div class="main">
+  <div class="roll-wrap"><canvas id="roll"></canvas></div>
+  <div class="piano-wrap">
+    <div class="piano-lid"><span>Steinway &amp; Sons &#8212; Grand Concert</span></div>
+    <div class="piano-scroll"><div class="piano-keys" id="pkeys"></div></div>
+  </div>
+  <div class="bottom">
+    <div class="chord-sec">
+      <div class="sec-title">Rakenne &amp; Sointukulku</div>
+      <div class="struct-bar">
+        <div class="seg seg-e"></div><div class="seg seg-d"></div><div class="seg seg-r"></div>
+        <div id="prog-cur"></div>
+      </div>
+      <div class="struct-labels">
+        <span>Ekspositio</span><span style="text-align:center">Kehittely</span><span style="text-align:right">Rekapitulaatio</span>
+      </div>
+      <div id="chord-list" style="margin-top:9px"></div>
+    </div>
+    <div class="theory-sec">
+      <div class="sec-title">Teoria-ikkuna</div>
+      <div id="theory"><span class="lbl">Valmis.</span> Paina Soita tai generoi kokonaan uusi klassinen variaatioteos ylävalikosta.</div>
+    </div>
+  </div>
+  <div class="right">
+    <div>
+      <div class="p-title">&#196;&#228;nens&#228;&#228;t&#246;</div>
+      <div class="knobs-row">
+        <div class="knob-wrap">
+          <div class="knob-lbl">Voimakkuus</div>
+          <div class="knob" id="kv" data-v="80"><div class="kdot" id="dv"></div></div>
+          <div class="knob-val" id="vv">80%</div>
+        </div>
+        <div class="knob-wrap">
+          <div class="knob-lbl">Kaiku</div>
+          <div class="knob" id="kr" data-v="35"><div class="kdot" id="dr"></div></div>
+          <div class="knob-val" id="vr">35%</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="p-title">MIDI</div>
+      <div class="midi-btns">
+        <button class="btn-m" onclick="exportMidi()">&#8595; Vie MIDI (.mid)</button>
+        <button class="btn-m" onclick="document.getElementById('midi-inp').click()">&#8593; Tuo MIDI (.mid)</button>
+        <input type="file" id="midi-inp" accept=".mid,.midi" onchange="importMidi(this)">
+      </div>
+      <div class="p-title" style="margin-top: 12px; margin-bottom: 5px;">MIDI Out -Laite</div>
+      <select id="midi-out-select" class="btn-m" style="width: 100%; background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 5px; font-family: 'EB Garamond', serif;" onchange="changeMidiOutput(this.value)">
+        <option value="">Ladataan laitteita...</option>
+      </select>
+    </div>
+    <div>
+      <div class="p-title">S&#228;vellaji</div>
+      <div style="font-size:.86rem" id="key-display">c-molli (c, d, e&#9837;, f, g, a&#9837;, b&#9837;)</div>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:3px" id="key-sub">Rinnakkainen: E&#9837;-duuri &nbsp;&middot;&nbsp; Dominantti: G7</div>
+    </div>
+    <div>
+      <div class="p-title">P&#228;&#228;motiivi</div>
+      <div style="font-family:'Playfair Display',serif;font-size:1rem;color:var(--gold)" id="theme-display">C &ndash; D &ndash; E&#9837; &ndash; G</div>
+      <div style="font-size:.68rem;color:var(--muted);margin-top:3px">Sekvenssi &middot; Inversio &middot; Augmentaatio &middot; Diminutio &middot; Stretto</div>
+    </div>
+    <div>
+      <div class="p-title">&#196;&#228;ness&#228; nyt</div>
+      <div id="active-notes">&mdash;</div>
+    </div>
+  </div>
+</div>
+<script>
+const BPM=80, Q=60/BPM, H=Q*2, W4=Q*4, E=Q/2;
+function midiFreq(m){return 440*Math.pow(2,(m-69)/12);}
+const NNAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(m){return NNAMES[m%12]+(Math.floor(m/12)-1);}
+function n(m,s,d,v,x){return{m,s,d,v:v||.72,x:x||0};}
+
+// OLETUSTEMPO JOS MIDI-TIEDOSTOSTA PUUTTUU TEMPOTAULUKKO
+const CALM_TEMPO = 800000; // 75 BPM (Rauhallinen tempo)
+
+// ── NOTE DATA ──────────────────────────────────────────────────
+const NOTES=[];
+(function(){
+// EXPOSITION 0-45s
+// Entry 1: Subject soprano, c minor  C4-D4-Eb4-G4
+NOTES.push(n(60,0,Q,.82,0),n(62,Q,Q,.78,0),n(63,H,H,.78,0),n(67,W4,H,.76,0));
+// Bass walking bars 1-2
+[48,50,51,53,55,53,51,50].forEach((p,i)=>NOTES.push(n(p,i*Q,Q*.88,.55,1)));
+
+// Entry 2: Tonal answer bass g minor bars 3-4  G3-A3-Bb3-D4
+const a2=W4*2;
+NOTES.push(n(55,a2,Q,.78,1),n(57,a2+Q,Q,.76,1),n(58,a2+H,H,.76,1),n(62,a2+W4,H,.74,1));
+// Countersubject soprano
+[72,70,68,67,65,63,62,60,62,63,65,67].forEach((p,i)=>NOTES.push(n(p,a2+i*E,E*.9,.65,0)));
+[63,63,65,65,67,65,63,62].forEach((p,i)=>NOTES.push(n(p,a2+i*Q,Q*.88,.54,2)));
+
+// Entry 3: Subject alto bars 5-6
+const e3=a2+W4*2;
+NOTES.push(n(60,e3,Q,.74,2),n(62,e3+Q,Q,.72,2),n(63,e3+H,H,.73,2),n(67,e3+W4,H,.71,2));
+[70,68,67,65,63,62,60,62,65,67,68,70].forEach((p,i)=>NOTES.push(n(p,e3+i*E,E*.9,.64,0)));
+[48,50,51,53,55,53,55,53].forEach((p,i)=>NOTES.push(n(p,e3+i*Q,Q*.88,.57,1)));
+
+// Episode 1: sequence descending 18-24s
+let ep=e3+W4*2;
+for(let k=0;k<4;k++){
+  const r=60-k*2, ts=ep+k*(H+Q);
+  NOTES.push(n(r,ts,E,.70,0),n(r+2,ts+E,E,.68,0),n(r+3,ts+Q,E,.68,0));
+  NOTES.push(n(r+2,ts+Q+E,E,.66,0),n(r,ts+H,E,.67,0),n(r+3,ts+H+E,Q,.66,0));
+  NOTES.push(n(r-12,ts,H,.63,1),n(r-12+7,ts+H,Q,.61,1));
+  NOTES.push(n(r+3,ts,H,.55,2),n(r+7,ts+H,Q,.54,2));
+}
+ep+=4*(H+Q);
+
+// Modulation to Eb major  ~24s
+NOTES.push(n(63,ep,Q,.76,0),n(65,ep+Q,Q,.74,0),n(67,ep+H,H,.75,0),n(70,ep+W4,H,.73,0));
+[51,58,51,55].forEach((p,i)=>NOTES.push(n(p,ep+i*Q,Q*.9,.67,1)));
+[63,65,67,70].forEach((p,i)=>NOTES.push(n(p,ep+i*Q,Q*.9,.57,2)));
+ep+=W4+H;
+
+// Secondary theme Eb major 27-39s
+const EbT=[[70,Q],[72,Q],[70,H],[68,Q],[67,Q],[65,H],[63,Q],[65,Q],[67,H],[70,Q],[68,Q],[67,H],
+           [65,Q],[63,Q],[62,Q],[60,Q],[63,H],[67,H],[65,Q],[63,Q],[65,H],[63,W4]];
+let tEb=ep; EbT.forEach(([p,d])=>{NOTES.push(n(p,tEb,d,.72,0));tEb+=d;});
+const EbB=[[51,H],[58,H],[55,H],[51,H],[56,H],[58,H],[51,H],[53,H],[55,H],[51,W4]];
+let tbEb=ep; EbB.forEach(([p,d])=>{NOTES.push(n(p,tbEb,d,.65,1));tbEb+=d;});
+const EbA=[[63,H],[65,H],[63,H],[62,H],[63,H],[65,H],[63,H],[62,H],[60,H],[63,W4]];
+let taEb=ep; EbA.forEach(([p,d])=>{NOTES.push(n(p,taEb,d,.56,2));taEb+=d;});
+
+// Cadence V7->i back to c minor ~39s
+const c1=ep+(tEb-ep);
+NOTES.push(n(58,c1,Q,.76,0),n(65,c1+Q,Q,.74,0),n(63,c1+H,Q,.78,0),n(62,c1+H+Q,Q,.76,0));
+NOTES.push(n(58,c1,H,.74,1),n(55,c1+H,H,.72,1));
+const r1t=c1+W4;
+NOTES.push(n(60,r1t,H,.80,0),n(63,r1t,H,.71,2),n(48,r1t,W4,.78,1));
+
+// Stretto 42-45s
+const st=r1t+H;
+[[60,0,0],[55,Q*2,1],[60,Q*4,2]].forEach(([r,off,v])=>{
+  NOTES.push(n(r,st+off,Q,.78,v),n(r+2,st+off+Q,Q,.76,v));
+  NOTES.push(n(r+3,st+off+H,H,.76,v),n(r+7,st+off+W4,H,.74,v));
+});
+for(let i=0;i<8;i++)NOTES.push(n(72-i,st+i*E,E*.9,.66,0));
+
+// DEVELOPMENT 45-75s
+let tD=45;
+// Inversion of subject in g minor
+NOTES.push(n(60,tD,Q,.78,0),n(58,tD+Q,Q,.75,0),n(56,tD+H,H,.75,0),n(51,tD+W4,H,.72,0));
+[55,53,51,50,48,50,51,53].forEach((p,i)=>NOTES.push(n(p,tD+i*Q,Q*.88,.62,1)));
+[67,65,63,62,60,62,63,65].forEach((p,i)=>NOTES.push(n(p,tD+i*Q,Q*.88,.55,2)));
+tD+=W4*2;
+
+// Sequence g minor
+for(let k=0;k<4;k++){
+  const r=67-k*2, ts=tD+k*(H+E);
+  NOTES.push(n(r,ts,E,.70,0),n(r+2,ts+E,E,.68,0),n(r-1,ts+Q,E,.67,0));
+  NOTES.push(n(r+1,ts+Q+E,E,.65,0),n(r-2,ts+H,E,.64,0),n(r,ts+H+E,E,.63,0));
+  NOTES.push(n(55-k,ts,H+E,.60,1),n(62-k,ts,H+E,.53,2));
+}
+tD+=4*(H+E);
+
+// Augmentation (subject doubled) + diminution bass ~53s
+NOTES.push(n(60,tD,H,.76,0),n(62,tD+H,H,.74,0),n(63,tD+W4,W4,.75,0),n(67,tD+W4*2,W4,.73,0));
+[48,50,51,53,55,53,51,50,48,50,51,53,55,58,55,53].forEach((p,i)=>NOTES.push(n(p,tD+i*E,E*.88,.59,1)));
+[67,65,63,62,60,62,63,65,67,65,63,62,60,62,63,65].forEach((p,i)=>NOTES.push(n(p,tD+i*E,E*.88,.52,2)));
+tD+=W4*3;
+
+// Bb major
+NOTES.push(n(58,tD,Q,.76,0),n(60,tD+Q,Q,.74,0),n(61,tD+H,H,.75,0),n(65,tD+W4,H,.73,0));
+[46,53,46,51,53,46].forEach((p,i)=>NOTES.push(n(p,tD+i*Q,Q*.9,.65,1)));
+[63,61,58,56,58,61].forEach((p,i)=>NOTES.push(n(p,tD+i*Q,Q*.9,.54,2)));
+tD+=W4+H;
+
+// f minor + 7-6 suspension ~60s
+[65,63,61,60,58,56,55,53,55,56].forEach((p,i)=>NOTES.push(n(p,tD+i*Q,Q*.9,.70,0)));
+NOTES.push(n(68,tD+2*Q,Q,.68,2),n(67,tD+3*Q,Q,.70,2),n(65,tD+4*Q,Q,.63,2),n(63,tD+5*Q,Q,.62,2));
+[[53,H],[58,H],[60,H],[53,H],[56,H]].forEach(([p,d],i)=>{
+  const ts=tD+[0,H,W4,W4+H,W4*2][i];
+  NOTES.push(n(p,ts,d,.65,1));
+});
+tD+=W4*2+H;
+
+// Chromatic climax ~63s
+for(let i=0;i<10;i++)NOTES.push(n(60+i,tD+i*E,E*.9,.68+i*.01,0));
+for(let i=0;i<10;i++)NOTES.push(n(48,tD+i*E,E*.9,.65,1));
+for(let i=0;i<7;i++)NOTES.push(n(63+i,tD+i*Q,Q*.9,.59,2));
+tD+=6*Q;
+
+// V7 dominant prep ~68s
+[55,59,62,65,62,59,55,59].forEach((p,i)=>NOTES.push(n(p,tD+i*E,E*.9,.70,1)));
+NOTES.push(n(65,tD,H,.74,0),n(64,tD+H,H,.76,0),n(63,tD+W4,H,.76,0),n(60,tD+W4+H,H,.80,0));
+[59,60,62,63].forEach((p,i)=>NOTES.push(n(p,tD+i*H,H,.55,2)));
+NOTES.push(n(48,75-Q,Q,.78,1),n(60,75-Q,Q,.76,0));
+
+// RECAPITULATION 75-120s
+let tR=75;
+NOTES.push(n(60,tR,Q,.82,0),n(62,tR+Q,Q,.78,0),n(63,tR+H,H,.79,0),n(67,tR+W4,H,.76,0));
+NOTES.push(n(48,tR,W4,.76,1),n(50,tR+W4,W4,.74,1),n(51,tR+W4*2,W4,.74,1));
+[72,70,68,67,65,63,62,60].forEach((p,i)=>NOTES.push(n(p,tR+i*E,E*.9,.62,2)));
+tR+=W4+H;
+
+// Second period ~79.5-91s
+const recM=[[65,Q],[67,Q],[68,H],[72,Q],[70,E],[68,E],[67,H],
+            [65,Q],[63,Q],[62,H],[60,Q],[62,Q],[63,H],
+            [67,Q],[65,Q],[63,H],[62,Q],[60,Q],[58,W4],
+            [60,Q],[62,Q],[63,H],[65,Q],[67,Q],[68,H]];
+let tR2=tR; recM.forEach(([p,d])=>{NOTES.push(n(p,tR2,d,.72,0));tR2+=d;});
+const recB=[[53,H],[55,H],[53,H],[50,H],[48,H],[50,H],[53,H],[55,H],[53,W4],[48,W4]];
+let tRB=tR; recB.forEach(([p,d])=>{NOTES.push(n(p,tRB,d,.65,1));tRB+=d;});
+const recA=[[63,H],[65,H],[63,H],[62,H],[60,H],[62,H],[63,H],[65,H],[60,W4],[63,W4]];
+let tRA=tR; recA.forEach(([p,d])=>{NOTES.push(n(p,tRA,d,.56,2));tRA+=d;});
+tR=tR2;
+
+// Final stretto 91s
+[[60,0,0],[55,Q*2,1],[60,Q*3,2]].forEach(([r,off,v])=>{
+  NOTES.push(n(r,91+off,Q,.80,v),n(r+2,91+off+Q,Q,.78,v));
+  NOTES.push(n(r+3,91+off+H,H,.78,v),n(r+7,91+off+W4,H,.75,v));
+});
+[48,47,46,45,44,43,44,45].forEach((p,i)=>NOTES.push(n(p,91+i*Q,Q*.9,.70,1)));
+[72,71,70,68,67,65,63,62].forEach((p,i)=>NOTES.push(n(p,91+i*E,E*.9,.70,0)));
+
+// iv-V7-i progression 97-108s
+[[65,60,53,H],[63,58,53,H],[67,65,55,H],[65,62,59,H],
+ [63,60,48,W4],[65,60,53,H],[63,58,53,H],
+ [67,62,55,Q],[65,60,59,Q],[64,59,55,H]].forEach(([s,a,b,d],i)=>{
+  let t=97+[0,H,W4,W4+H,W4*2,W4*3,W4*3+H,W4*4,W4*4+Q,W4*4+H][i];
+  NOTES.push(n(s,t,d,.78,0),n(a,t,d,.60,2),n(b,t,d,.74,1));
+});
+
+// Final cadence V7->i 108-110s
+NOTES.push(n(67,108,Q,.82,0),n(65,108+Q,Q,.80,0),n(64,108+H,Q,.78,0),n(63,108+H+Q,Q,.82,0));
+NOTES.push(n(59,108,Q,.68,2),n(60,108+Q,Q,.70,2),n(62,108+H,H,.66,2));
+NOTES.push(n(55,108,H,.80,1),n(59,108+H,H,.78,1));
+
+// Fermata 110-120s
+[36,48,60,63,67,72].forEach((p,i)=>NOTES.push(n(p,110,10-.1*i,.88-.02*i,i>3?0:1)));
+for(let i=0;i<18;i++){
+  const vel=.54-i*.025; if(vel<=.03)return;
+  NOTES.push(n([60,63,67,72,60,67][i%6],111+i*.5,.38,vel,i%3));
+}
+NOTES.sort((a,b)=>a.s-b.s);
+})();
+
+// CHORD PROGRESSION
+const CHORDS=[
+  {t:0,r:'i',nm:'c-molli',fn:'Toonika',key:'c-molli'},
+  {t:3,r:'V',nm:'G-duuri',fn:'Dominantti',key:'c-molli'},
+  {t:6,r:'i',nm:'c-molli',fn:'Toonika',key:'c-molli'},
+  {t:9,r:'iv',nm:'f-molli',fn:'Subdominantti',key:'c-molli'},
+  {t:12,r:'V7',nm:'G7',fn:'Dominanttiseptimi',key:'c-molli'},
+  {t:15,r:'i',nm:'c-molli',fn:'Toonika',key:'c-molli'},
+  {t:18,r:'VI',nm:'As-duuri',fn:'Ylimediaanikki',key:'c-molli'},
+  {t:21,r:'I',nm:'Es-duuri',fn:'Toonika (sivuteema)',key:'Es-duuri'},
+  {t:27,r:'IV',nm:'As-duuri',fn:'Subdominantti',key:'Es-duuri'},
+  {t:30,r:'V7',nm:'Bb7',fn:'Dominanttiseptimi',key:'Es-duuri'},
+  {t:33,r:'i',nm:'c-molli',fn:'Toonika (paluu)',key:'c-molli'},
+  {t:39,r:'ii\u00b0',nm:'d\u00b0',fn:'V\u00e4hennetty',key:'c-molli'},
+  {t:42,r:'V7',nm:'G7',fn:'Dominanttiseptimi',key:'c-molli'},
+  {t:45,r:'i',nm:'g-molli',fn:'Toonika (kehittely)',key:'g-molli'},
+  {t:51,r:'iv',nm:'c-molli',fn:'Subdominantti',key:'g-molli'},
+  {t:57,r:'I',nm:'Bb-duuri',fn:'Toonika',key:'Bb-duuri'},
+  {t:63,r:'i',nm:'f-molli',fn:'Toonika',key:'f-molli'},
+  {t:69,r:'V7',nm:'G7',fn:'Dom. valmistelu',key:'c-molli'},
+  {t:75,r:'i',nm:'c-molli',fn:'Toonika (rekapitulaatio)',key:'c-molli'},
+  {t:85,r:'iv',nm:'f-molli',fn:'Subdominantti',key:'c-molli'},
+  {t:91,r:'V',nm:'G-duuri',fn:'Dominantti',key:'c-molli'},
+  {t:97,r:'iv',nm:'f-molli',fn:'Subdominantti',key:'c-molli'},
+  {t:101,r:'V7',nm:'G7',fn:'Dominanttiseptimi',key:'c-molli'},
+  {t:108,r:'V7\u2192i',nm:'G7\u2192cm',fn:'Finaalikadenssi',key:'c-molli'},
+  {t:110,r:'i',nm:'c-molli',fn:'Toonika \u2014 Fermaatti',key:'c-molli'},
+];
+
+const THEORY=[
+  {t:0,tx:'<span class="lbl">Teema (aihe)</span> oikeassa k\u00e4dess\u00e4: C4\u2013D4\u2013E\u266d4\u2013G4. S\u00e4vellaji: <span class="lbl">c-molli</span>. Fuugan ekspositio alkaa.'},
+  {t:4.5,tx:'<span class="lbl">Tonaalinen vastaus</span> kvintin yl\u00e4puolella (G3\u2013A3\u2013B\u266d3\u2013D4) bassovoicessa. <span class="inf">Vastasubjekti</span> soi sopraanossa samanaikaisesti.'},
+  {t:9,tx:'<span class="lbl">Kolmas teematuonti</span> alttovoicessa. Kaikki kolme \u00e4\u00e4nt\u00e4 aktiivisia \u2014 klassinen <span class="inf">kolmi\u00e4\u00e4ninen fuugatekstuuri</span>.'},
+  {t:12,tx:'<span class="lbl">Episodi 1:</span> Motiivin <span class="inf">laskeva sekvenssi</span> \u2014 G, E\u266d, D\u266d, B\u266d. Intervallit porrastuvat asteittain alaspain.'},
+  {t:18,tx:'<span class="lbl">Modulaatio E\u266d-duuriin</span> yhteisen soinnun (f-molli) kautta \u2014 rinnakkainen duuri. Sivuteema alkaa.'},
+  {t:21,tx:'<span class="lbl">Sivuteema E\u266d-duurissa.</span> Valoisampi tunnelma \u2014 sonaattimuodon toinen teema rinnakkaisessa s\u00e4vellaijssa.'},
+  {t:30,tx:'<span class="lbl">T\u00e4ydellinen autenttinen kadenssi</span> V7\u2192I (Bb7\u2192E\u266d). Septimi (A\u266d) laskee, terssi (D) nousee.'},
+  {t:33,tx:'<span class="lbl">Stretto:</span> Teema alkaa <span class="inf">p\u00e4\u00e4llekkain</span> eri \u00e4\u00e4niss\u00e4 \u2014 tiivistyy kahden iskun v\u00e4lein. Ekspositio sulkeutuu.'},
+  {t:45,tx:'<span class="lbl">KEHITTELY alkaa.</span> <span class="inf">Inversio:</span> Teema peilikuvana \u2014 C4\u2013B\u266d3\u2013A\u266d3\u2013E\u266d3. Intervallit k\u00e4\u00e4ntyv\u00e4t.'},
+  {t:51,tx:'<span class="lbl">Sekvenssi g-mollissa</span> \u2014 motiivi toistuu portaittain alaspain. Modulaatio valmistautuu.'},
+  {t:57,tx:'<span class="lbl">Augmentaatio:</span> Nuottiarvot kaksinkertaistetaan. Basso soittaa <span class="inf">diminutiota</span> kahdeksasosilla.'},
+  {t:63,tx:'<span class="lbl">7\u20136 pidos!</span> A\u266d4 (septimi) ratkeaa G4:ksi (seksti) f-mollissa. <span class="inf">Dissonanssi ratkeaa oikein.</span>'},
+  {t:68,tx:'<span class="lbl">Kromaattinen nousu</span> \u2014 kaikki \u00e4\u00e4net kiipe\u00e4v\u00e4t kohti huippua. Kehittelyn kliimaksi.'},
+  {t:69,tx:'<span class="lbl">Dominanttivalmistelu:</span> G7. Septimi F4 laskeutuu \u2192 E4 \u2192 E\u266d4 \u2192 C4. <span class="lbl">Ratkaisee!</span>'},
+  {t:75,tx:'<span class="lbl">REKAPITULAATIO.</span> Teema palaa c-mollissa. Basso: augmentaatio. Sonaattimuodon arkkitehtuuri sulkeutuu.'},
+  {t:85,tx:'<span class="lbl">Harmoninen loppukierto:</span> i\u2013iv\u2013V7\u2013i c-mollissa. Klassinen kadenssi tiivistyy.'},
+  {t:91,tx:'<span class="lbl">Lopullinen stretto</span> \u2014 kaikki kolme \u00e4\u00e4nt\u00e4 tuovat teeman p\u00e4\u00e4llekkain 2 iskun v\u00e4lein. Kromaattinen bassok\u00e4ynti alaspain.'},
+  {t:97,tx:'<span class="lbl">Finaalikadenssi valmistautuu:</span> iv\u2013V7\u2013i. Subdominantti (f-molli) \u2192 dominanttiseptimi (G7) \u2192 toonika (c-molli).'},
+  {t:108,tx:'<span class="lbl">FINAALIKADENSSI: V7\u2192i.</span> G7 ratkaisee c-molliksi \u2014 septimi (F) laskee, johtos\u00e4vel (B) nousee C:hen.'},
+  {t:110,tx:'<span class="lbl">Fermaatti.</span> c-mollin loppusointu: C\u2013E\u266d\u2013G\u2013C. Kaikki \u00e4\u00e4net pys\u00e4htyv\u00e4t \u2014 <span class="inf">piano hiljentyen hajoaa.</span>'},
+];
+
+// DATA FOR GENERATOR
+const KEYS_DATA = [
+  { name: 'c-molli', root: 60, scale: [0, 2, 3, 5, 7, 8, 10], minor: true, label: 'c-molli (c, d, e&#9837;, f, g, a&#9837;, b&#9837;)', sub: 'Rinnakkainen: E&#9837;-duuri &nbsp;&middot;&nbsp; Dominantti: G7' },
+  { name: 'g-molli', root: 55, scale: [0, 2, 3, 5, 7, 8, 10], minor: true, label: 'g-molli (g, a, b&#9837;, c, d, e&#9837;, f)', sub: 'Rinnakkainen: B&#9837;-duuri &nbsp;&middot;&nbsp; Dominantti: D7' },
+  { name: 'd-molli', root: 50, scale: [0, 2, 3, 5, 7, 8, 10], minor: true, label: 'd-molli (d, e, f, g, a, b&#9837;, c)', sub: 'Rinnakkainen: F-duuri &nbsp;&middot;&nbsp; Dominantti: A7' },
+  { name: 'a-molli', root: 57, scale: [0, 2, 3, 5, 7, 8, 10], minor: true, label: 'a-molli (a, b, c, d, e, f, g)', sub: 'Rinnakkainen: C-duuri &nbsp;&middot;&nbsp; Dominantti: E7' },
+  { name: 'C-duuri', root: 60, scale: [0, 2, 4, 5, 7, 9, 11], minor: false, label: 'C-duuri (c, d, e, f, g, a, b)', sub: 'Rinnakkainen: a-molli &nbsp;&middot;&nbsp; Dominantti: G7' },
+  { name: 'G-duuri', root: 55, scale: [0, 2, 4, 5, 7, 9, 11], minor: false, label: 'G-duuri (g, a, b, c, d, e, f#)', sub: 'Rinnakkainen: e-molli &nbsp;&middot;&nbsp; Dominantti: D7' },
+  { name: 'F-duuri', root: 53, scale: [0, 2, 4, 5, 7, 9, 11], minor: false, label: 'F-duuri (f, g, a, b&#9837;, c, d, e)', sub: 'Rinnakkainen: d-molli &nbsp;&middot;&nbsp; Dominantti: C7' }
+];
+
+// AUDIO & MIDI
+let AC=null,masterGain,convolver,revGain,dryGain,isPlaying=false,playStartAC=0,playOffset=0;
+let scheduledSources=[];
+let midiAccess=null, selectedMidiOutput=null;
+
+// HIGH-PRECISION SEQUENCER VARIABLES
+let scheduleTimer=null;
+let nextNoteIndex=0;
+const scheduleAheadTime = 0.300; // Aikataulutetaan nuotit 300 ms etukäteen
+
+// JAETTAVA KOHINAPUSKURI ESTÄMÄÄN PROSESSORIKUORMITUSTA
+let sharedNoiseBuffer = null;
+function getNoiseBuffer(){
+  if(sharedNoiseBuffer) return sharedNoiseBuffer;
+  if(!AC) return null;
+  const size = AC.sampleRate * 0.04;
+  sharedNoiseBuffer = AC.createBuffer(1, size, AC.sampleRate);
+  const nd = sharedNoiseBuffer.getChannelData(0);
+  for(let i=0; i<size; i++){
+    nd[i] = Math.random() * 2 - 1;
+  }
+  return sharedNoiseBuffer;
+}
+
+async function initAC(){
+  if(AC)return;
+  AC=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=AC.createGain();
+  dryGain=AC.createGain();
+  revGain=AC.createGain();
+  convolver=AC.createConvolver();
+  try {
+    convolver.buffer=makeImpulse(2.8,3);
+  } catch(e) {
+    console.warn("Kaikuefekti&#228; ei voitu alustaa selaimessa:", e);
+  }
+  masterGain.connect(dryGain); masterGain.connect(convolver);
+  convolver.connect(revGain);
+  dryGain.connect(AC.destination); revGain.connect(AC.destination);
+
+  // Sync actual settings from user interface
+  const vVol = parseFloat(document.getElementById('kv').dataset.v) / 100;
+  const vRev = parseFloat(document.getElementById('kr').dataset.v) / 100;
+  masterGain.gain.setValueAtTime(vVol, AC.currentTime);
+  revGain.gain.setValueAtTime(vRev * 0.8, AC.currentTime);
+  dryGain.gain.setValueAtTime(1 - vRev * 0.5, AC.currentTime);
+}
+
+function initMidi() {
+  if (navigator.requestMIDIAccess) {
+    navigator.requestMIDIAccess()
+      .then(onMidiSuccess, onMidiFailure);
+  } else {
+    console.log("Web MIDI API ei ole tuettu t&#228;ss&#228; selaimessa.");
+    const select = document.getElementById('midi-out-select');
+    if (select) select.innerHTML = '<option value="">Ei tukea selaimessa</option>';
+  }
+}
+
+function onMidiSuccess(access) {
+  midiAccess = access;
+  updateMidiOutputs();
+  midiAccess.onstatechange = updateMidiOutputs;
+}
+
+function onMidiFailure(msg) {
+  console.warn("MIDI-alustus ep&#228;onnistui: " + msg);
+  const select = document.getElementById('midi-out-select');
+  if (select) select.innerHTML = '<option value="">MIDI estetty</option>';
+}
+
+function updateMidiOutputs() {
+  const select = document.getElementById('midi-out-select');
+  if (!select) return;
+  const currentVal = select.value;
+  select.innerHTML = '<option value="">Ei laitetta valittuna</option>';
+  
+  const outputs = midiAccess.outputs.values();
+  for (let output = outputs.next(); output && !output.done; output = outputs.next()) {
+    const out = output.value;
+    const opt = document.createElement('option');
+    opt.value = out.id;
+    opt.textContent = out.name;
+    if (out.id === currentVal) {
+      opt.selected = true;
+    }
+    select.appendChild(opt);
+  }
+  changeMidiOutput(select.value);
+}
+
+function changeMidiOutput(id) {
+  if (!midiAccess) return;
+  selectedMidiOutput = midiAccess.outputs.get(id) || null;
+}
+
+function getMidiTimestamp(acTime) {
+  const acNow = AC.currentTime;
+  const perfNow = performance.now();
+  const delta = (acTime - acNow) * 1000;
+  return perfNow + delta;
+}
+
+function silenceMidiOutput() {
+  if (selectedMidiOutput) {
+    try {
+      for (let ch = 0; ch < 16; ch++) {
+        selectedMidiOutput.send([0xB0 | ch, 123, 0]); // All Notes Off
+        selectedMidiOutput.send([0xB0 | ch, 120, 0]); // All Sound Off
+      }
+    } catch(e) {
+      console.warn("MIDI-hiljennysvirhe:", e);
+    }
+  }
+}
+
+function makeImpulse(dur,decay){
+  const r=AC.sampleRate,len=r*dur,buf=AC.createBuffer(2,len,r);
+  for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay);}
+  return buf;
+}
+
+function playNote(midi,when,dur,vel){
+  const f=midiFreq(midi);
+  const t = Math.max(when, AC.currentTime + 0.005);
+  const end = t + dur;
+
+  // External MIDI Out Scheduling
+  if (selectedMidiOutput) {
+    const midiTimeOn = getMidiTimestamp(t);
+    const midiTimeOff = getMidiTimestamp(end);
+    const channel = 0; 
+    const noteOnStatus = 0x90 | channel;
+    const noteOffStatus = 0x80 | channel;
+    const velocityVal = Math.min(127, Math.round(vel * 127));
+    try {
+      selectedMidiOutput.send([noteOnStatus, midi, velocityVal], midiTimeOn);
+      selectedMidiOutput.send([noteOffStatus, midi, 0], midiTimeOff);
+    } catch(e) {
+      console.warn("MIDI out -l&#228;hetysvirhe:", e);
+    }
+  }
+
+  function mk(tType,freq){
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=tType;
+    o.frequency.value=freq;
+    o.connect(g);
+    g.connect(masterGain);
+    return{o,g};
+  }
+  const {o:o1,g:g1}=mk('sine',f);
+  const {o:o2,g:g2}=mk('sine',f*2.0005);
+  const {o:o3,g:g3}=mk('sine',f*3.001);
+
+  const nb=getNoiseBuffer();
+  const ns=AC.createBufferSource();
+  if (nb) ns.buffer=nb;
+  const ng=AC.createGain();ns.connect(ng);ng.connect(masterGain);
+
+  const at=.006,dec=.4+(midi-21)/87*2,sus=Math.max(0.001, vel*.10),rel=.14;
+
+  g1.gain.setValueAtTime(0.0001,t);
+  g1.gain.linearRampToValueAtTime(vel*.62,t+at);
+  g1.gain.exponentialRampToValueAtTime(sus,t+at+dec);
+  g1.gain.setValueAtTime(sus,end-rel);
+  g1.gain.linearRampToValueAtTime(0.0001,end);
+
+  g2.gain.setValueAtTime(0.0001,t);
+  g2.gain.linearRampToValueAtTime(vel*.24,t+at);
+  g2.gain.exponentialRampToValueAtTime(0.0001,t+at+dec*.5);
+
+  g3.gain.setValueAtTime(0.0001,t);
+  g3.gain.linearRampToValueAtTime(vel*.10,t+at);
+  g3.gain.exponentialRampToValueAtTime(0.0001,t+at+dec*.35);
+
+  ng.gain.setValueAtTime(vel*.05,t);
+  ng.gain.exponentialRampToValueAtTime(0.0001,t+at*4);
+
+  [o1,o2,o3].forEach(o=>{o.start(t);o.stop(end+.12);});
+  ns.start(t);ns.stop(t+.06);
+  return[o1,o2,o3,ns];
+}
+
+// LOOK-AHEAD AJASTINKIERROS ESTÄMÄÄN SELAIMEN TÖKKIMISTÄ
+function schedulerLoop() {
+  if (!isPlaying) return;
+  const now = AC.currentTime - playStartAC;
+  const acNow = AC.currentTime;
+  
+  while (nextNoteIndex < NOTES.length && NOTES[nextNoteIndex].s < now + scheduleAheadTime) {
+    const note = NOTES[nextNoteIndex];
+    const rel = note.s - now;
+    const when = acNow + Math.max(0, rel);
+    
+    const srcs = playNote(note.m, when, note.d + 0.06, note.v);
+    scheduledSources.push({ srcs, when, note });
+    nextNoteIndex++;
+  }
+  
+  scheduleTimer = setTimeout(schedulerLoop, 50); // Tarkistus 50 ms välein
+}
+
+function scheduleAll(offset){
+  // Käytetään look-ahead-sekvensseriä suoran massakirjoituksen sijaan
+  nextNoteIndex = 0;
+  while (nextNoteIndex < NOTES.length && NOTES[nextNoteIndex].s < offset) {
+    nextNoteIndex++;
+  }
+}
+
+function killAll() {
+  silenceMidiOutput();
+  scheduledSources.forEach(({srcs})=>srcs.forEach(o=>{try{o.stop();}catch(e){}}));
+  scheduledSources=[];
+}
+
+async function togglePlay(){
+  await initAC();
+  if(AC.state==='suspended')await AC.resume();
+  isPlaying?pausePlay():startPlay();
+}
+
+function startPlay(){
+  killAll();isPlaying=true;playStartAC=AC.currentTime-playOffset;
+  document.getElementById('btn-play').textContent='⏸ Tauko';
+  scheduleAll(playOffset);
+  schedulerLoop();
+  rafLoop();
+}
+
+function pausePlay(){
+  playOffset=AC.currentTime-playStartAC;isPlaying=false;
+  if(scheduleTimer) clearTimeout(scheduleTimer);
+  killAll();
+  document.getElementById('btn-play').textContent='▶ Soita';
+  cancelAnimationFrame(rafId);
+}
+
+function stopAll(){
+  isPlaying=false;playOffset=0;
+  if(scheduleTimer) clearTimeout(scheduleTimer);
+  killAll();if (rafId) cancelAnimationFrame(rafId);
+  document.getElementById('btn-play').textContent='▶ Soita';
+  document.getElementById('seek').value=0;
+  document.getElementById('time-disp').textContent='0:00';
+  updateCursor(0);renderRoll(0);clearKeys();lastChord=-1;lastTh=-1;
+}
+
+function seekTo(v){
+  playOffset=parseFloat(v);
+  if(isPlaying){
+    killAll();
+    playStartAC=AC.currentTime-playOffset;
+    nextNoteIndex = 0;
+    while (nextNoteIndex < NOTES.length && NOTES[nextNoteIndex].s < playOffset) {
+      nextNoteIndex++;
+    }
+  }
+  renderRoll(playOffset);
+}
+
+// COMPOSER GENERAATTORI (ALGORITMINEN SÄVELLYS)
+function generateNewPiece() {
+  stopAll();
+  
+  // Valitaan dynaaminen sävellaji ja poimitaan perustiedot
+  const key = KEYS_DATA[Math.floor(Math.random() * KEYS_DATA.length)];
+  const root = key.root;
+  const scale = key.scale;
+  
+  NOTES.length = 0;
+  CHORDS.length = 0;
+  THEORY.length = 0;
+  
+  const blockLen = W4;
+  const S16 = Q/4; // Kuudestoistaosat nopeat juoksutuksia varten
+  
+  // Valitaan satunnainen muotorakenne (Sonaatti-fuuga tai teemavariaatiot)
+  const formType = Math.random() > 0.5 ? 'sonata' : 'variations';
+  const sections = [];
+  
+  if (formType === 'sonata') {
+    sections.push({ name: 'Esittely (Fuuga-aihe)', blocks: 6, style: 'exposition' });
+    sections.push({ name: 'Episodi (Juoksevat arpeggiot)', blocks: 4, style: 'episode' });
+    sections.push({ name: 'Kehittely (Variaatiot)', blocks: 6, style: 'development' });
+    sections.push({ name: 'Kliimaksi (Kromaattiset pyyhk&#228;isyt)', blocks: 4, style: 'climax' });
+    sections.push({ name: 'Kertaus & Coda', blocks: 6, style: 'recap' });
+  } else {
+    sections.push({ name: 'Teema (Aria)', blocks: 4, style: 'theme' });
+    sections.push({ name: 'Variaatio 1 (Alberti-arpeggio)', blocks: 4, style: 'var_alberti' });
+    sections.push({ name: 'Variaatio 2 (Synkopointi)', blocks: 4, style: 'var_syncop' });
+    sections.push({ name: 'Variaatio 3 (Bach-sixteenths)', blocks: 6, style: 'var_running' });
+    sections.push({ name: 'Coda & Urkupiste', blocks: 6, style: 'recap' });
+  }
+  
+  // Sointuastemääritykset dynaamisille soinnuille
+  function getChordData(degree, isMinor) {
+    const degrees = isMinor ? 
+      [
+        { r: 'i', name: 'molli', harmony: [0, 2, 4], fn: 'Toonika' },
+        { r: 'ii\u00b0', name: 'v\u00e4hennetty', harmony: [1, 3, 5], fn: 'V\u00e4lidominantti' },
+        { r: 'III', name: 'duuri', harmony: [2, 4, 6], fn: 'Rinnakkaisduuri' },
+        { r: 'iv', name: 'molli', harmony: [3, 5, 0], fn: 'Subdominantti' },
+        { r: 'V', name: 'duuri', harmony: [4, 6, 1], fn: 'Dominantti' }, 
+        { r: 'VI', name: 'duuri', harmony: [5, 0, 2], fn: 'Ylimediaanikki' },
+        { r: 'VII', name: 'duuri', harmony: [6, 1, 3], fn: 'Aladominantti' }
+      ] :
+      [
+        { r: 'I', name: 'duuri', harmony: [0, 2, 4], fn: 'Toonika' },
+        { r: 'ii', name: 'molli', harmony: [1, 3, 5], fn: 'Supertoonika' },
+        { r: 'iii', name: 'molli', harmony: [2, 4, 6], fn: 'Mediantti' },
+        { r: 'IV', name: 'duuri', harmony: [3, 5, 0], fn: 'Subdominantti' },
+        { r: 'V', name: 'duuri', harmony: [4, 6, 1], fn: 'Dominantti' },
+        { r: 'vi', name: 'molli', harmony: [5, 0, 2], fn: 'Rinnakkaismolli' },
+        { r: 'vii\u00b0', name: 'v\u00e4hennetty', harmony: [6, 1, 3], fn: 'Johtosointu' }
+      ];
+      
+    const degData = degrees[degree % 7];
+    const semitones = degData.harmony.map(idx => {
+      let val = scale[idx % 7] + Math.floor(idx / 7) * 12;
+      // Harmonisen mollin johtosävelen korotus dominanttisoinnussa (V)
+      if (isMinor && degree === 4 && idx === 6) {
+        val += 1; 
+      }
+      return val;
+    });
+    
+    return {
+      r: degData.r,
+      nm: key.name.split('-')[0].toUpperCase() + '-' + degData.name,
+      fn: degData.fn,
+      harmony: semitones
+    };
+  }
+
+  // Musiikilliset apufunktiot itsenäisten äänien luomiseen
+  function playSubject(base, t, vIdx) {
+    NOTES.push(n(base, t, Q, 0.8, vIdx));
+    NOTES.push(n(base + scale[1], t + Q, Q, 0.76, vIdx));
+    NOTES.push(n(base + scale[2], t + H, H, 0.75, vIdx));
+    NOTES.push(n(base + scale[4], t + H + Q, Q, 0.78, vIdx));
+  }
+
+  function playCountersubject(base, t, vIdx) {
+    for (let step = 0; step < 8; step++) {
+      const pitch = base + 7 - step;
+      NOTES.push(n(pitch, t + step * E, E * 0.9, 0.62, vIdx));
+    }
+  }
+
+  function playWalkingBass(base, t) {
+    for (let step = 0; step < 4; step++) {
+      const pitch = [base, base + scale[2], base + scale[4], base + scale[3]][step % 4];
+      NOTES.push(n(pitch, t + step * Q, Q * 0.88, 0.6, 1));
+    }
+  }
+
+  function playArpeggio(base, t, harmony, vIdx, patternType) {
+    if (patternType === 'linear') {
+      for (let step = 0; step < 8; step++) {
+        const idx = [0, 1, 2, 1, 3, 2, 1, 0][step];
+        const pitch = base + harmony[idx % 3] + (idx >= 3 ? 12 : 0);
+        NOTES.push(n(pitch, t + step * E, E * 0.92, 0.64, vIdx));
+      }
+    } else if (patternType === 'alberti') {
+      for (let step = 0; step < 8; step++) {
+        const idx = [0, 2, 1, 2, 0, 2, 1, 2][step];
+        const pitch = base + harmony[idx % 3];
+        NOTES.push(n(pitch, t + step * E, E * 0.9, 0.61, vIdx));
+      }
+    } else if (patternType === 'sixteenths') {
+      for (let step = 0; step < 16; step++) {
+        const idx = [0, 1, 2, 1, 3, 2, 1, 2, 0, 2, 1, 3, 2, 1, 0, 1][step];
+        const pitch = base + harmony[idx % 3] + (idx >= 3 ? 12 : 0);
+        NOTES.push(n(pitch, t + step * S16, S16 * 0.9, 0.58, vIdx));
+      }
+    } else if (patternType === 'sweeps') {
+      for (let step = 0; step < 12; step++) {
+        const tStep = blockLen / 12;
+        const noteIndex = step < 6 ? step : 11 - step;
+        const pitch = base + harmony[noteIndex % 3] + (noteIndex >= 3 ? 12 : 0);
+        NOTES.push(n(pitch, t + step * tStep, tStep * 0.85, 0.72, vIdx));
+      }
+    }
+  }
+
+  function playAltoFiller(base, harmony, t) {
+    NOTES.push(n(base + harmony[1], t + E, Q, 0.53, 2));
+    NOTES.push(n(base + harmony[2], t + H + E, Q, 0.51, 2));
+  }
+
+  let totalTime = 0;
+  let globalBlockIndex = 0;
+
+  // Käydään läpi muotorakenteen jaksot
+  sections.forEach(sect => {
+    // Sointukierron määritys jakson mukaan
+    let chordProg = [0, 4, 0, 3, 4, 0]; // Oletus: i-V-i-iv-V-i
+    if (sect.style === 'episode') chordProg = [5, 2, 3, 6];
+    if (sect.style === 'development' || sect.style === 'var_syncop') chordProg = [1, 4, 5, 3, 1, 4];
+    if (sect.style === 'climax' || sect.style === 'var_chromatic') chordProg = [3, 5, 6, 4];
+    if (sect.style === 'var_alberti') chordProg = [0, 3, 4, 0];
+    if (sect.style === 'var_running') chordProg = [0, 2, 3, 4, 5, 0];
+    if (sect.style === 'theme') chordProg = [0, 4, 0, 4];
+
+    for (let b = 0; b < sect.blocks; b++) {
+      const startT = totalTime + b * blockLen;
+      const deg = chordProg[b % chordProg.length];
+      const p = getChordData(deg, key.minor);
+      
+      CHORDS.push({
+        t: startT,
+        r: p.r,
+        nm: p.nm,
+        fn: p.fn,
+        key: key.name
+      });
+
+      const chordRoot = root - 12 + p.harmony[0];
+      const fifth = root - 12 + p.harmony[2];
+      const sopBase = root + 12;
+
+      // VOICE GENERATION LOGIC BY STYLE
+      if (sect.style === 'exposition') {
+        // Kolmiääninen Fuuga-esittely imitaatioineen
+        if (b === 0) {
+          playSubject(root + 12, startT, 0);
+          playWalkingBass(chordRoot - 12, startT);
+        } else if (b === 1) {
+          playSubject(root + 7, startT, 2);
+          playCountersubject(root + 12, startT, 0);
+          playWalkingBass(chordRoot - 12, startT);
+        } else if (b === 2) {
+          playSubject(root - 12, startT, 1);
+          playCountersubject(root + 12, startT, 0);
+          playCountersubject(root + 7, startT, 2);
+        } else {
+          playArpeggio(sopBase, startT, p.harmony, 0, 'linear');
+          playWalkingBass(chordRoot - 12, startT);
+          playAltoFiller(root, p.harmony, startT);
+        }
+      } else if (sect.style === 'episode') {
+        playArpeggio(sopBase, startT, p.harmony, 0, 'linear');
+        playWalkingBass(chordRoot - 12, startT);
+        playAltoFiller(root, p.harmony, startT);
+      } else if (sect.style === 'development' || sect.style === 'var_alberti') {
+        playArpeggio(sopBase, startT, p.harmony, 0, 'alberti');
+        playWalkingBass(chordRoot - 12, startT);
+        playAltoFiller(root, p.harmony, startT);
+      } else if (sect.style === 'climax' || sect.style === 'var_chromatic') {
+        playArpeggio(sopBase, startT, p.harmony, 0, 'sweeps');
+        playWalkingBass(chordRoot - 12, startT);
+        playAltoFiller(root, p.harmony, startT);
+      } else if (sect.style === 'var_running') {
+        playArpeggio(sopBase, startT, p.harmony, 0, 'sixteenths');
+        playWalkingBass(chordRoot - 12, startT);
+        playAltoFiller(root, p.harmony, startT);
+      } else if (sect.style === 'var_syncop') {
+        // Synkopoitu rytmivariaatio sopraanossa
+        const syncTimes = [0, E, Q, Q + E, H, H + E, H + Q, H + Q + E];
+        syncTimes.forEach((offset, idx) => {
+          const noteIndex = [0, 2, 1, 3, 2, 0, 1, 2][idx % 8];
+          const tone = sopBase + p.harmony[noteIndex % 3] + (noteIndex >= 3 ? 12 : 0);
+          NOTES.push(n(tone, startT + offset, E * 1.5, 0.72, 0));
+        });
+        playWalkingBass(chordRoot - 12, startT);
+        playAltoFiller(root, p.harmony, startT);
+      } else if (sect.style === 'theme') {
+        // Pääteema selkeillä klassisilla soinnuilla
+        NOTES.push(n(sopBase + p.harmony[0], startT, H, 0.78, 0));
+        NOTES.push(n(sopBase + p.harmony[1], startT + H, H, 0.75, 0));
+        NOTES.push(n(root + p.harmony[1], startT, W4, 0.6, 2));
+        NOTES.push(n(chordRoot, startT, H, 0.62, 1));
+        NOTES.push(n(fifth, startT + H, H, 0.58, 1));
+      } else if (sect.style === 'recap') {
+        if (b === sect.blocks - 1) {
+          // Loppufermaatti ja arpeggiokoristelu
+          [36, 48, 60, 63, 67, 72].forEach((pitch, i) => {
+            NOTES.push(n(pitch, startT, blockLen * 1.8, 0.8, i > 3 ? 0 : 1));
+          });
+        } else {
+          // Tonic pedal point (Urkupiste bassossa)
+          NOTES.push(n(root - 12, startT, blockLen, 0.65, 1));
+          playArpeggio(sopBase, startT, p.harmony, 0, 'sixteenths');
+          playAltoFiller(root, p.harmony, startT);
+        }
+      }
+    }
+    
+    // Luodaan dynaamiset teoriaikkunan selitykset jakson perusteella
+    let msg = '';
+    if (sect.style === 'exposition') {
+      msg = `<span class="lbl">Esittelyjakso:</span> Kolmi&#228;&#228;ninen klassinen fuugatekstruuri alkaa s&#228;vellajissa <span class="lbl">${key.name}</span>. Teema esitell&#228;&#228;n ensin sopraanossa, sitten altossa ja bassossa.`;
+    } else if (sect.style === 'episode') {
+      msg = `<span class="lbl">Episodijakso:</span> Siirryt&#228;&#228;n vapaampiin sekvensseihin ja keveisiin lineaarisiin arpeggioihin. Modulaatiot alkavat kehitty&#228;.`;
+    } else if (sect.style === 'development') {
+      msg = `<span class="lbl">Kehittelyjakso:</span> Teemaa muunnellaan ja k&#228;&#228;nnet&#228;&#228;n kromaattisella Alberti-tyylisell&#228; arpeggiokuviolla s&#228;vellajin eri asteilla.`;
+    } else if (sect.style === 'climax') {
+      msg = `<span class="lbl">Kliimaksi:</span> Nopeat virtuoottiset kromaattiset pyyhk&#228;isyt ja intensiiviset sointupid&#228;tykset nostavat teoksen j&#228;nnitett&#228; kohti huipennusta!`;
+    } else if (sect.style === 'recap') {
+      msg = `<span class="lbl">Kertaus & Coda:</span> Teema palaa majesteettisesti kotiin. Basson urkupisteen (pedal point) yll&#228; soi herkk&#228; ja koristeellinen loppusoitto.`;
+    } else if (sect.style === 'theme') {
+      msg = `<span class="lbl">Teema (Aria):</span> Alkaa rauhallinen ja harras koraalimainen teema s&#228;vellajissa <span class="lbl">${key.name}</span>. &#196;&#228;net liikkuvat itsen&#228;isesti kolmi&#228;&#228;nisess&#228; harmoniassa.`;
+    } else if (sect.style === 'var_alberti') {
+      msg = `<span class="lbl">Variaatio 1:</span> Sopraano siirtyy jatkuvaan juoksevaan Alberti-arpeggiokuviointiin. Basso tukee vakailla harmonisilla askelilla.`;
+    } else if (sect.style === 'var_syncop') {
+      msg = `<span class="lbl">Variaatio 2:</span> Rytminen leikkisyys korostuu. Synkopoidut iskut ja pid&#228;tykset luovat j&#228;nnitt&#228;v&#228;&#228; polyrytmist&#228; sykett&#228;.`;
+    } else if (sect.style === 'var_running') {
+      msg = `<span class="lbl">Variaatio 3:</span> Myrskyis&#228;mpi vaihe. Nopeita Bach-tyylisi&#228; kuudestoistaosajuoksutuksia dynaamisten sointumuutosten yll&#228;.`;
+    }
+    THEORY.push({ t: totalTime, tx: msg });
+    
+    totalTime += sect.blocks * blockLen;
+  });
+  
+  // UI Päivitykset
+  document.getElementById('key-display').innerHTML = key.label;
+  document.getElementById('key-sub').innerHTML = key.sub;
+  document.getElementById('theme-display').innerHTML = `${noteName(root)} &ndash; ${noteName(root + scale[1])} &ndash; ${noteName(root + scale[2])} &ndash; ${noteName(root + scale[4])}`;
+  
+  // Tyhjennetään ja rakennetaan sointulista uudelleen
+  const list = document.getElementById('chord-list');
+  list.innerHTML = '';
+  buildChords();
+  
+  NOTES.sort((a,b)=>a.s-b.s);
+  
+  document.getElementById('seek').max = totalTime;
+  document.getElementById('seek').value = 0;
+  document.getElementById('time-disp').textContent = '0:00';
+  playOffset = 0;
+  lastChord = -1;
+  lastTh = -1;
+  
+  updateTheory(0);
+  resizeRoll();
+  clearKeys();
+}
+
+// DYNAAMINEN MIDI SOINTU- JA TEORIA-ANALYYSI
+function analyzeImportedMidi(tempoFound) {
+  CHORDS.length = 0;
+  THEORY.length = 0;
+  if (NOTES.length === 0) return;
+
+  // Etsitään toonika (perustuote) ensimmäisen matalan nuotin perusteella
+  const bassNotes = NOTES.filter(note => note.m < 60);
+  const tonicPC = bassNotes.length > 0 ? (bassNotes[0].m % 12) : (NOTES[0].m % 12);
+  const tonicName = NNAMES[tonicPC];
+
+  // Päivitetään Sävellaji-tekstit käyttöliittymässä
+  document.getElementById('key-display').innerHTML = `Tuotu MIDI (${tonicName})`;
+  
+  const tempoLabel = tempoFound ? "" : " &middot; Oletettu rauhallinen tempo (75 BPM)";
+  document.getElementById('key-sub').innerHTML = `Automaattinen analyysi &middot; Peruss&#228;vel: ${tonicName}${tempoLabel}`;
+
+  const maxTime = NOTES[NOTES.length - 1].s + NOTES[NOTES.length - 1].d;
+  const interval = 3.0; // Analysoidaan 3 sekunnin välein
+
+  // Analysoidaan jokainen aikajakso dynaamisesti
+  for (let t = 0; t < maxTime; t += interval) {
+    const activeNotes = NOTES.filter(note => note.s < t + interval && note.s + note.d > t);
+    if (activeNotes.length === 0) continue;
+
+    const pcs = new Set();
+    let lowestMidi = 999;
+    activeNotes.forEach(note => {
+      pcs.add(note.m % 12);
+      if (note.m < lowestMidi) lowestMidi = note.m;
+    });
+
+    const bassPC = lowestMidi % 12;
+    let detected = null;
+    const arr = Array.from(pcs).sort((a, b) => a - b);
+
+    // Etsitään kolmisointuja (Duuri, Molli, Vähennetty)
+    for (let rootPC of arr) {
+      const rel = arr.map(p => (p - rootPC + 12) % 12);
+      if (rel.includes(4) && rel.includes(7)) {
+        detected = { type: 'duuri', root: rootPC, label: NNAMES[rootPC] + '-duuri' };
+        break;
+      }
+      if (rel.includes(3) && rel.includes(7)) {
+        detected = { type: 'molli', root: rootPC, label: NNAMES[rootPC] + '-molli' };
+        break;
+      }
+      if (rel.includes(3) && rel.includes(6)) {
+        detected = { type: 'v\u00e4hennetty', root: rootPC, label: NNAMES[rootPC] + '-v\u00e4hennetty' };
+        break;
+      }
+    }
+
+    let rLabel = 'Sointu';
+    let name = 'M&#228;&#228;rittelem&#228;t&#246;n';
+    let fn = 'Harmoninen askel';
+
+    if (detected) {
+      name = detected.label;
+      const diff = (detected.root - tonicPC + 12) % 12;
+      
+      // Määritetään roomalainen numero etäisyyden perusteella toonikaan
+      const minorRomans = { 
+        0: 'i', 1: 'bII', 2: 'ii\u00b0', 3: 'III', 4: 'iii', 
+        5: 'iv', 6: '#IV', 7: 'V', 8: 'VI', 9: 'vi', 10: 'VII', 11: 'vii\u00b0' 
+      };
+      rLabel = minorRomans[diff] || 'Harm.';
+      fn = diff === 0 ? 'Toonika' : (diff === 7 ? 'Dominantti' : (diff === 5 ? 'Subdominantti' : 'Sivusointu'));
+    } else {
+      name = NNAMES[bassPC] + '-pohjaisen';
+      rLabel = 'Avoin';
+      fn = 'Ulkoharmoninen askel';
+    }
+
+    CHORDS.push({
+      t: t,
+      r: rLabel,
+      nm: name,
+      fn: fn,
+      key: tonicName
+    });
+  }
+
+  // Tyhjennetään vanhat soinnut ja ladataan uudet näkyviin
+  const list = document.getElementById('chord-list');
+  list.innerHTML = '';
+  buildChords();
+
+  // Muodostetaan dynaaminen aloitusilmoitus tempo-huomautuksella
+  let tempoMsg = tempoFound ? 'Kappaleen tempotiedot luettu onnistuneesti.' : 'Tempotietoa ei l&#246;ytynyt, oletettu rauhallinen tempo (75 BPM / Adagio).';
+  THEORY.push({ t: 0, tx: `<span class="lbl">Teoria-analyysi:</span> Ladattu dynaaminen MIDI s&#228;vellajissa <span class="lbl">${tonicName}</span>. ${tempoMsg} Teos sis&#228;lt&#228;&#228; <span class="inf">${NOTES.length} nuottia</span>.` });
+  
+  if (maxTime > 15) {
+    THEORY.push({ t: maxTime * 0.25, tx: `<span class="lbl">Harmoninen kulku:</span> Analysoidut kolmisoinnut ja avoimet v&#228;lit muodostavat kappaleen ensimm&#228;isen nelj&#228;nneksen.` });
+    THEORY.push({ t: maxTime * 0.5, tx: `<span class="lbl">Kappaleen keskivaihe:</span> &#196;&#228;net soivat tasapainoisesti. Nuottirulla n&#228;ytt&#228;&#228; kappaleen polifoniset kerrokset reaaliajassa.` });
+    THEORY.push({ t: maxTime * 0.75, tx: `<span class="lbl">Loppuhuipennus:</span> Teos valmistautuu loppukadenssiin. J&#228;nnitteet ratkeavat usein kohti toonikaa.` });
+  }
+
+  updateTheory(0);
+
+  // Päivitetään päämotiivi-näyttö ensimmäisillä uniikeilla nuoteilla
+  const uniqueNotes = Array.from(new Set(NOTES.slice(0, 8).map(note => noteName(note.m))));
+  document.getElementById('theme-display').innerHTML = uniqueNotes.slice(0, 4).join(' &ndash; ') || 'Ei teemaa';
+}
+
+// DYNAAMINEN MIDI-AIKATAULUTIN (TICK -> SECONDS CONVERTER)
+function tickToSeconds(targetTick, tpq, tempoChanges) {
+  tempoChanges.sort((a, b) => a.tick - b.tick);
+  let time = 0;
+  let lastTick = 0;
+  let currentTempo = CALM_TEMPO;
+  
+  for (let i = 0; i < tempoChanges.length; i++) {
+    const change = tempoChanges[i];
+    if (change.tick >= targetTick) {
+      break;
+    }
+    const deltaTicks = change.tick - lastTick;
+    time += (deltaTicks / tpq) * (currentTempo / 1e6);
+    lastTick = change.tick;
+    currentTempo = change.tempo;
+  }
+  
+  const remainingTicks = targetTick - lastTick;
+  time += (remainingTicks / tpq) * (currentTempo / 1e6);
+  return time;
+}
+
+// RAF LOOP
+let rafId=null,lastChord=-1,lastTh=-1;
+function rafLoop(){
+  rafId=requestAnimationFrame(rafLoop);
+  if(!isPlaying)return;
+  const now=AC.currentTime-playStartAC;
+  const maxD = parseFloat(document.getElementById('seek').max || 120);
+  if(now>=maxD + 1){stopAll();return;}
+  document.getElementById('seek').value=Math.min(maxD,now);
+  const m=Math.floor(now/60),s=Math.floor(now%60);
+  document.getElementById('time-disp').textContent=m+':'+(s<10?'0':'')+s;
+  updateCursor(now);updateChordDisp(now);updateTheory(now);renderRoll(now);updateKeys(now);
+}
+function updateCursor(now){
+  const maxD = parseFloat(document.getElementById('seek').max || 120);
+  document.getElementById('prog-cur').style.left=(now/maxD*100)+'%';
+}
+function updateChordDisp(now){
+  let idx=0;for(let i=0;i<CHORDS.length;i++){if(CHORDS[i].t<=now)idx=i;else break;}
+  if(idx===lastChord)return;lastChord=idx;
+  document.querySelectorAll('.chord-row').forEach((el,i)=>{
+    el.classList.toggle('cur',i===idx);
+    if(i===idx)el.scrollIntoView({block:'nearest',behavior:'smooth'});
+  });
+}
+function updateTheory(now){
+  let idx=0;for(let i=0;i<THEORY.length;i++){if(THEORY[i].t<=now)idx=i;else break;}
+  if(idx===lastTh)return;lastTh=idx;
+  document.getElementById('theory').innerHTML=THEORY[idx].tx;
+}
+
+// PIANO ROLL
+const WIN=8,PAD=1,MILO=36,MIHI=84;
+function renderRoll(now){
+  const cv=document.getElementById('roll');
+  const W=cv.width,H=cv.height;if(!W||!H)return;
+  const ctx=cv.getContext('2d');
+  const wS=now-(WIN-PAD),wE=wS+WIN;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#09080600';
+  ctx.fillStyle='#09080b';ctx.fillRect(0,0,W,H);
+  const mr=MIHI-MILO;
+  const yy=m=>H-((m-MILO)/mr*H)-3;
+  const xx=t=>(t-wS)/WIN*W;
+  // grid
+  for(let m=MILO;m<=MIHI;m+=12){
+    const y=yy(m);
+    ctx.strokeStyle=m%12===0?'#2c2416':'#181410';
+    ctx.lineWidth=m%12===0?1:.5;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+    ctx.fillStyle='#3a3018';ctx.font='9px serif';
+    ctx.fillText('C'+(Math.floor(m/12)-1),3,y-2);
+  }
+  // beats
+  let bt=Math.floor(wS/Q)*Q;
+  while(bt<=wE){
+    const x=xx(bt),bar=Math.round(bt/Q)%4===0;
+    ctx.strokeStyle=bar?'#342c18':'#1a1710';ctx.lineWidth=bar?1:.4;
+    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();bt+=Q;
+  }
+  // notes
+  const VC=['#c9a84c','#3a6b8a','#8b3a3a'],VA=['cc','88','77'];
+  NOTES.forEach(note=>{
+    if(note.s+note.d<wS||note.s>wE)return;
+    if(note.m<MILO||note.m>MIHI)return;
+    const x1=xx(note.s),x2=xx(note.s+note.d),y=yy(note.m);
+    const nw=Math.max(2,x2-x1);
+    const active=note.s<=now&&note.s+note.d>=now-.04;
+    const col=VC[note.x]||VC[0];
+    ctx.fillStyle=active?col:col+VA[note.x];
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x1,y,nw,5,1);else ctx.rect(x1,y,nw,5);
+    ctx.fill();
+    if(active){ctx.shadowColor=col;ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;}
+  });
+  // playhead
+  const phx=xx(now);
+  const pg=ctx.createLinearGradient(phx-14,0,phx+14,0);
+  pg.addColorStop(0,'transparent');pg.addColorStop(.5,'rgba(201,168,76,.14)');pg.addColorStop(1,'transparent');
+  ctx.fillStyle=pg;ctx.fillRect(phx-14,0,28,H);
+  ctx.strokeStyle='rgba(201,168,76,.85)';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(phx,0);ctx.lineTo(phx,H);ctx.stroke();
+  // legend
+  ['Sopraano','Basso','Altto'].forEach((nm,i)=>{
+    ctx.fillStyle=VC[i];ctx.fillRect(W-138+i*46,5,9,5);
+    ctx.fillStyle='#4e4630';ctx.font='9px serif';ctx.fillText(nm,W-127+i*46,12);
+  });
+}
+function resizeRoll(){
+  const c=document.getElementById('roll');
+  const r=c.parentElement.getBoundingClientRect();
+  c.width=Math.round(r.width);c.height=Math.round(r.height);
+  renderRoll(isPlaying&&AC?AC.currentTime-playStartAC:playOffset);
+}
+window.addEventListener('resize',resizeRoll);
+
+// PIANO KEYS
+const WK=[0,2,4,5,7,9,11];
+function buildPiano(){
+  const cont=document.getElementById('pkeys');
+  const whites=[];
+  for(let m=21;m<=108;m++)if(WK.includes(m%12))whites.push(m);
+  whites.forEach(m=>{
+    const el=document.createElement('div');el.className='wkey';el.id='key-'+m;el.title=noteName(m);
+    cont.appendChild(el);
+  });
+  whites.forEach((m,wi)=>{
+    const bm=m+1;if(bm>108)return;
+    if(![1,3,6,8,10].includes(bm%12))return;
+    const el=document.createElement('div');el.className='bkey';el.id='key-'+bm;el.title=noteName(bm);
+    el.style.left=(wi*20+13)+'px';cont.appendChild(el);
+  });
+  setTimeout(()=>{const mc=document.getElementById('key-60');if(mc)mc.scrollIntoView({inline:'center',behavior:'smooth'});},400);
+}
+let prevAct=new Set();
+function updateKeys(now){
+  const cur=new Set();
+  NOTES.forEach(note=>{if(note.s<=now+.02&&note.s+note.d>=now-.05)cur.add(note.m);});
+  prevAct.forEach(m=>{if(!cur.has(m)){const el=document.getElementById('key-'+m);if(el)el.classList.remove('lit');}});
+  cur.forEach(m=>{if(!prevAct.has(m)){const el=document.getElementById('key-'+m);if(el)el.classList.add('lit');}});
+  prevAct=cur;
+  const names=[...cur].sort((a,b)=>b-a).map(noteName);
+  document.getElementById('active-notes').textContent=names.join(' \u00b7 ')||'\u2014';
+}
+function clearKeys(){
+  prevAct.forEach(m=>{const el=document.getElementById('key-'+m);if(el)el.classList.remove('lit');});
+  prevAct=new Set();document.getElementById('active-notes').textContent='\u2014';
+}
+
+// CHORD LIST
+function buildChords(){
+  const list=document.getElementById('chord-list');
+  CHORDS.forEach(c=>{
+    const mm=Math.floor(c.t/60),ss=c.t%60;
+    const row=document.createElement('div');row.className='chord-row';
+    row.innerHTML='<span class="c-roman">'+c.r+'</span><span><span class="c-name">'+c.nm+'</span> <span class="c-func">'+c.fn+'</span>'
+      +'<div class="c-time">'+mm+':'+(ss<10?'0':'')+ss+' \u00b7 '+c.key+'</div></span>';
+    list.appendChild(row);
+  });
+}
+
+// KNOB
+function initKnob(kId,dId,vId,cb){
+  const K=document.getElementById(kId),D=document.getElementById(dId),V=document.getElementById(vId);
+  let drag=false,y0=0,v0=0;
+  function set(v){
+    v=Math.max(0,Math.min(100,v));K.dataset.v=v;
+    D.style.transform='translateX(-50%) rotate('+((-135+(v/100)*270))+'deg)';
+    V.textContent=Math.round(v)+'%';cb(v/100);
+  }
+  K.addEventListener('mousedown',e=>{drag=true;y0=e.clientY;v0=parseFloat(K.dataset.v);e.preventDefault();});
+  window.addEventListener('mousemove',e=>{if(drag)set(v0-(e.clientY-y0)*.8);});
+  window.addEventListener('mouseup',()=>drag=false);
+  K.addEventListener('touchstart',e=>{drag=true;y0=e.touches[0].clientY;v0=parseFloat(K.dataset.v);e.preventDefault();},{passive:false});
+  window.addEventListener('touchmove',e=>{if(drag)set(v0-(e.touches[0].clientY-y0)*.8);});
+  window.addEventListener('touchend',()=>drag=false);
+  set(parseFloat(K.dataset.v));
+}
+
+// MIDI EXPORT
+function exportMidi(){
+  const TPQ=480,tempo=Math.round(60000000/BPM);
+  const s2t=s=>Math.round(s*(BPM/60)*TPQ);
+  function vl(v){const b=[];let x=v;b.unshift(x&0x7F);x>>=7;while(x>0){b.unshift((x&0x7F)|0x80);x>>=7;}return b;}
+  const evs=[];
+  NOTES.forEach(note=>{
+    const ch=note.x%3,vel=Math.min(127,Math.round(note.v*127));
+    evs.push({tick:s2t(note.s),type:0x90,ch,p:note.m,v:vel});
+    evs.push({tick:s2t(note.s+note.d*.96),type:0x80,ch,p:note.m,v:0});
+  });
+  evs.sort((a,b)=>a.tick-b.tick||(a.type===0x80?-1:1));
+  const tr=[];
+  tr.push(0,0xFF,0x51,3,(tempo>>16)&0xFF,(tempo>>8)&0xFF,tempo&0xFF);
+  tr.push(0,0xFF,0x59,2,0xFD,1);
+  tr.push(0,0xFF,0x58,4,4,2,24,8);
+  const tn=[...new TextEncoder().encode('Fuuga c-mollissa')];
+  tr.push(0,0xFF,0x03,tn.length,...tn);
+  let prev=0;
+  evs.forEach(e=>{const dt=e.tick-prev;prev=e.tick;tr.push(...vl(dt),e.type|e.ch,e.p,e.v);});
+  tr.push(0,0xFF,0x2F,0);
+  const tl=tr.length;
+  const bytes=new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(TPQ>>8)&0xFF,TPQ&0xFF,
+    0x4D,0x54,0x72,0x6B,(tl>>24)&0xFF,(tl>>16)&0xFF,(tl>>8)&0xFF,tl&0xFF,...tr]);
+  const url=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));
+  const a=document.createElement('a');a.href=url;a.download='fuuga-c-molli.mid';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+// MIDI IMPORT
+function importMidi(inp){
+  const file=inp.files[0];if(!file)return;
+  const fr=new FileReader();
+  fr.onload=e=>{try{parseMidiFile(new Uint8Array(e.target.result), inp);}catch(err){alert('MIDI-virhe: '+err.message);}};
+  fr.readAsArrayBuffer(file);
+}
+function parseMidiFile(data, inpElement){
+  let p=0;
+  const r1=()=>data[p++];
+  const r4=()=>{const v=(data[p]<<24)|(data[p+1]<<16)|(data[p+2]<<8)|data[p+3];p+=4;return v;};
+  const r2=()=>{const v=(data[p]<<8)|data[p+1];p+=2;return v;};
+  const rv=()=>{let v=0,b;do{b=r1();v=(v<<7)|(b&0x7F);}while(b&0x80);return v;};
+  
+  p+=4; 
+  r4(); 
+  const format = r2(); 
+  const nt=r2();
+  let tpq=r2();
+  
+  // Varmistetaan timing-formaatin oikeellisuus (SMPTE-suojaus)
+  if (tpq & 0x8000) {
+    tpq = 480; 
+  }
+  if (tpq <= 0) tpq = 480;
+  
+  let tempoChanges = [{ tick: 0, tempo: CALM_TEMPO }];
+  let tempoFound = false;
+  const imp=[];
+  const on={};
+  
+  for(let tr=0;tr<nt;tr++){
+    if(p >= data.length) break;
+    p+=4; 
+    const len=r4(),end=p+len;let tick=0,ls=0;
+    while(p<end){
+      tick+=rv();
+      let st=data[p];
+      if(st&0x80){
+        ls=st;
+        p++;
+      }else{
+        st=ls;
+      }
+      
+      if(st===0xFF){
+        const mt=r1();
+        const ml=rv();
+        if(mt===0x51&&ml===3){
+          const val=(data[p]<<16)|(data[p+1]<<8)|data[p+2];
+          tempoChanges.push({ tick: tick, tempo: val });
+          tempoFound = true;
+        }
+        p+=ml;
+      }else if(st===0xF0||st===0xF7){
+        const ml=rv();
+        p+=ml;
+      }else{
+        const tp=st&0xF0,ch=st&0x0F;
+        if(tp===0x90||tp===0x80){
+          const nt2=r1();
+          const vel=r1();
+          const k=ch+'-'+nt2;
+          if(tp===0x90&&vel>0){
+            on[k]={tick: tick, vel: vel/127, x: ch%3};
+          }else if(on[k]){
+            const startSec = tickToSeconds(on[k].tick, tpq, tempoChanges);
+            const endSec = tickToSeconds(tick, tpq, tempoChanges);
+            const duration = Math.max(0.05, endSec - startSec);
+            imp.push({m:nt2, s:startSec, d:duration, v:on[k].vel, x:on[k].x});
+            delete on[k];
+          }
+        }else if(tp===0xC0||tp===0xD0){
+          r1();
+        }else if(tp===0xA0||tp===0xB0||tp===0xE0){
+          r1();r1();
+        }else{
+          p++;
+        }
+      }
+    }
+    p=end;
+  }
+  if(!imp.length){alert('Ei nuotteja ladattavissa.');return;}
+  NOTES.length=0;imp.forEach(n=>NOTES.push(n));NOTES.sort((a,b)=>a.s-b.s);
+  if(isPlaying)pausePlay();stopAll();
+  
+  // Dynamic duration adjust
+  let maxDur = 120;
+  if(NOTES.length > 0) {
+    const lastN = NOTES[NOTES.length - 1];
+    maxDur = Math.ceil(lastN.s + lastN.d + 5);
+  }
+  document.getElementById('seek').max = maxDur;
+  
+  if (inpElement) inpElement.value = '';
+
+  // Ajetaan dynaaminen sointuanalyysi ja teorian luonti
+  try {
+    analyzeImportedMidi(tempoFound);
+  } catch(err) {
+    console.warn("Sointuanalyysi ep&#228;onnistui:", err);
+  }
+}
+
+// INIT
+document.addEventListener('DOMContentLoaded',()=>{
+  buildPiano();buildChords();resizeRoll();
+  initKnob('kv','dv','vv',v=>{if(masterGain)masterGain.gain.linearRampToValueAtTime(v,AC.currentTime+.04);});
+  initKnob('kr','dr','vr',v=>{
+    if(revGain)revGain.gain.linearRampToValueAtTime(v*.8,AC.currentTime+.04);
+    if(dryGain)dryGain.gain.linearRampToValueAtTime(1-v*.5,AC.currentTime+.04);
+  });
+  initMidi(); // Alustetaan MIDI-ulostulot
+  // Idle roll animation
+  let ir;
+  function idleRoll(){ir=requestAnimationFrame(idleRoll);if(!isPlaying)renderRoll(playOffset);}
+  idleRoll();
+  window.addEventListener('_startplay',()=>cancelAnimationFrame(ir));
+});
+</script>
+</body>
+</html>
